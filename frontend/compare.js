@@ -78,7 +78,10 @@
   const PUNCT = /[\p{P}\p{S}]+/gu;
   function normalize(raw) {
     let s = raw.normalize("NFC").replace(/\u0e4d\u0e32/g, "\u0e33");   // ํ + า is the same as ำ
+    const num = $("cmpNum").value, TN = window.ThaiNumbers;
+    if (num === "words") s = TN.digitsToWords(s);              // before removing spaces, so "12 34" stays two numbers
     s = s.replace(WS, "");
+    if (num === "digits") s = TN.wordsToDigits(TN.toArabic(s).replace(/(\d),(?=\d{3})/g, "$1"));   // after, so "สาม ร้อย" joins
     if ($("cmpPunct").checked) s = s.replace(PUNCT, "");
     if ($("cmpCase").checked) s = s.toLowerCase();
     return Array.from(s);       // code points, so surrogate pairs stay whole
@@ -344,7 +347,7 @@
     renderList(); schedule();
   });
   $("cmpClear").addEventListener("click", () => { items.length = 0; refId = null; renderList(); schedule(); });
-  ["cmpCase", "cmpPunct"].forEach((id) => $(id).addEventListener("change", () => { renderList(); schedule(); }));
+  ["cmpCase", "cmpPunct", "cmpNum"].forEach((id) => $(id).addEventListener("change", () => { renderList(); schedule(); }));
   $("cmpCollapse").addEventListener("change", schedule);
 
   window.asrCompare = { diff, align, score, normalize, extractText };   // for testing from the console

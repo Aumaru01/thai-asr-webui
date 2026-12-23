@@ -200,3 +200,5 @@ audio { width: 100%; margin-top: 16px; }
   .compare { grid-template-columns: 1fr; padding: 16px; }
   .views { padding: 0 16px; }
 }
+.cmp-num { flex: 1 1 100%; }
+.cmp-num select { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }

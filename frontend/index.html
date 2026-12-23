@@ -152,6 +152,13 @@
       </div>
       <div id="cmpList" class="cmp-list"></div>
       <div class="cmp-options">
+        <label class="cmp-num">ตัวเลข
+          <select id="cmpNum">
+            <option value="">ไม่แปลง</option>
+            <option value="words">แปลงเลขเป็นคำอ่าน (123 → หนึ่งร้อยยี่สิบสาม)</option>
+            <option value="digits">แปลงคำอ่านเป็นเลข (หนึ่งร้อยยี่สิบสาม → 123)</option>
+          </select>
+        </label>
         <label><input id="cmpCase" type="checkbox"> ไม่สนตัวพิมพ์เล็ก/ใหญ่</label>
         <label><input id="cmpPunct" type="checkbox"> ไม่สนเครื่องหมายวรรคตอนและสัญลักษณ์</label>
         <label><input id="cmpCollapse" type="checkbox" checked> ย่อส่วนที่เหมือนกัน</label>
@@ -175,6 +182,7 @@
 
   <div id="toast" class="toast" hidden></div>
   <script src="app.js?v=3"></script>
-  <script src="compare.js?v=3"></script>
+  <script src="thai-numbers.js?v=4"></script>
+  <script src="compare.js?v=4"></script>
 </body>
 </html>
