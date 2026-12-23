@@ -1,0 +1,57 @@
+# ===========================================================
+#  ASR Web App configuration (ตัวอย่าง)
+#  คัดลอกเป็น config.yaml ก่อนใช้งาน:  copy config.example.yaml config.yaml
+#  (config.yaml อยู่ใน .gitignore เพราะอาจมี hf_token)
+#  แก้ไฟล์นี้แล้วรีสตาร์ท (python run.py) หรือกดปุ่ม "Reload model" บนหน้าเว็บ
+# ===========================================================
+
+model:
+  # Hugging Face repo id (เช่น paxalabs/paxa-poopeyasr-50m, geniustree/pruksa, openai/whisper-small,
+  # airesearch/wav2vec2-large-xlsr-53-th) หรือ path ของโฟลเดอร์โมเดลในเครื่อง
+  id: paxalabs/paxa-poopeyasr-50m
+  revision: null            # branch / tag / commit (null = main)
+
+  # รายชื่อโมเดลในเมนูมุมขวาบนของหน้าเว็บ (เลือก/ระบุโมเดลอื่นเองได้ด้วย)
+  choices:
+    - paxalabs/paxa-poopeyasr-50m
+    - geniustree/pruksa
+
+  # auto         : ตรวจจากไฟล์ในโมเดลเอง
+  # infer_py     : โมเดลที่มี infer.py + config.json + weights (แบบ Paxa PoopeyASR)
+  # nemo_onnx    : NeMo RNN-T แบบ ONNX: encoder*.onnx + decoder_joint*.onnx + tokens.txt (แบบ geniustree/pruksa)
+  # transformers : โมเดล ASR ของ transformers (Whisper, Wav2Vec2, HuBERT, ...)
+  backend: auto
+
+  device: auto              # auto | cpu | cuda
+  hf_token: null            # null = ใช้ env HF_TOKEN หรือ `huggingface-cli login` (โมเดล gated ต้องมี)
+
+  # backend infer_py จะรันไฟล์ infer.py จาก repo ของโมเดล (= รันโค้ดจากภายนอก)
+  # ต้องตั้งเป็น true เองเพื่อยืนยันว่าเชื่อถือ repo นั้น (มีผลเฉพาะโมเดลใน id และ choices)
+  trust_remote_code: true
+
+  options:
+    weights: fp32           # infer_py: fp32 | bf16 | int8
+    # onnx_variant: int8    # nemo_onnx: เลือกไฟล์ ONNX ที่ชื่อมีคำนี้ ถ้า repo มีหลายชุด
+
+  smoke_test: true          # ลองถอดเสียงทดสอบ 1 วินาทีหลังโหลด เพื่อยืนยันว่าโมเดลใช้งานได้จริง
+  max_chunk_seconds: 30     # เสียงยาวกว่านี้จะถูกตัดเป็นท่อน (โมเดล Paxa เทรนบนคลิป <= 30 วินาที)
+
+server:
+  backend:
+    host: 127.0.0.1
+    port: 8000
+  frontend:
+    host: 127.0.0.1
+    port: 5500
+  # URL ที่ browser ใช้เรียก backend (null = http://<hostname ของหน้าเว็บ>:<backend.port>)
+  public_backend_url: null
+  # origin ที่อนุญาต CORS เพิ่มเติม (frontend port ด้านบนถูกอนุญาตอัตโนมัติ)
+  cors_origins: []
+  # อนุญาตให้กด reload model จากหน้าเว็บ (POST /api/model/reload)
+  allow_reload: true
+  # อนุญาตให้เปลี่ยนโมเดล / device จากเมนูมุมขวาบน (POST /api/model/load)
+  allow_model_switch: true
+
+limits:
+  max_upload_mb: 50
+  max_audio_seconds: 600

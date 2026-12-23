@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ASR · ถอดเสียงเป็นข้อความ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="config.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+      </span>
+      <div>
+        <h1>ถอดเสียงเป็นข้อความ</h1>
+        <p class="sub">Automatic Speech Recognition</p>
+      </div>
+    </div>
+    <div class="model-box">
+      <div id="modelStatus" class="status status-loading">
+        <span class="dot"></span><span id="modelStatusText">กำลังเชื่อมต่อ…</span>
+      </div>
+      <div class="model-menu">
+        <button id="modelBtn" class="model-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="modelPanel">
+          <span id="modelName" class="model-name">—</span>
+          <span id="modelDevice" class="device-chip"></span>
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div id="modelPanel" class="model-panel" role="dialog" aria-label="เลือกโมเดล" hidden>
+          <div class="mp-row">
+            <label for="mpModel">โมเดล</label>
+            <select id="mpModel"></select>
+            <input id="mpCustom" type="text" placeholder="owner/name หรือ path ของโฟลเดอร์" autocomplete="off" spellcheck="false" hidden>
+          </div>
+          <div class="mp-row">
+            <label for="mpDevice">Device</label>
+            <select id="mpDevice"></select>
+          </div>
+          <div id="mpCheck" class="mp-check" aria-live="polite"></div>
+          <label class="mp-save"><input id="mpSave" type="checkbox"> บันทึกเป็นค่าเริ่มต้นใน config.yaml</label>
+          <div class="mp-actions">
+            <button id="reloadBtn" class="btn btn-ghost btn-sm" title="อ่าน config.yaml ใหม่ แล้วโหลดโมเดลตามไฟล์">อ่าน config ใหม่</button>
+            <button id="mpLoad" class="btn btn-primary btn-sm" disabled>โหลดโมเดล</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="views" role="tablist" aria-label="หน้า">
+    <button class="view-tab active" data-view="asr" role="tab" aria-selected="true">ถอดเสียง</button>
+    <button class="view-tab" data-view="compare" role="tab" aria-selected="false">เปรียบเทียบข้อความ</button>
+  </nav>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main class="layout" data-view-pane="asr">
+    <section class="card input-card">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="upload" role="tab">อัปโหลดไฟล์</button>
+        <button class="tab" data-tab="record" role="tab">อัดเสียง</button>
+        <button class="tab" data-tab="live" role="tab" id="liveTab">พูดสด <span class="badge">live</span></button>
+      </nav>
+
+      <!-- upload -->
+      <div class="pane active" data-pane="upload">
+        <label id="dropzone" class="dropzone">
+          <input id="fileInput" type="file" accept="audio/*,video/*" hidden>
+          <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <strong>ลากไฟล์เสียงมาวาง หรือคลิกเพื่อเลือก</strong>
+          <span class="hint">wav, mp3, m4a, ogg, flac, webm, mp4 …</span>
+        </label>
+        <div id="fileInfo" class="file-info" hidden></div>
+        <div class="actions">
+          <button id="transcribeBtn" class="btn btn-primary" disabled>ถอดเสียง</button>
+        </div>
+      </div>
+
+      <!-- record -->
+      <div class="pane" data-pane="record">
+        <div class="recorder">
+          <button id="recBtn" class="rec-btn" aria-label="เริ่มอัดเสียง"><span></span></button>
+          <div class="rec-info">
+            <div id="recTime" class="rec-time">00:00</div>
+            <canvas id="recMeter" class="meter" width="320" height="40"></canvas>
+            <div class="hint">กดเพื่อเริ่มอัด กดอีกครั้งเพื่อหยุดและถอดเสียง</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- live -->
+      <div class="pane" data-pane="live">
+        <div class="recorder">
+          <button id="liveBtn" class="rec-btn live" aria-label="เริ่มพูดสด"><span></span></button>
+          <div class="rec-info">
+            <div id="liveTime" class="rec-time">00:00</div>
+            <canvas id="liveMeter" class="meter" width="320" height="40"></canvas>
+            <div id="liveHint" class="hint">ข้อความจะขึ้นระหว่างที่พูด (ประมวลผลทีละ ~0.6 วินาที)</div>
+          </div>
+        </div>
+      </div>
+
+      <audio id="player" controls hidden></audio>
+    </section>
+
+    <section class="card result-card">
+      <div class="result-head">
+        <h2>ผลลัพธ์</h2>
+        <div class="result-tools">
+          <button id="copyBtn" class="btn btn-ghost btn-sm" disabled>คัดลอก</button>
+          <button id="dlTxtBtn" class="btn btn-ghost btn-sm" disabled>.txt</button>
+          <button id="dlSrtBtn" class="btn btn-ghost btn-sm" disabled>.srt</button>
+          <button id="dlJsonBtn" class="btn btn-ghost btn-sm" disabled>.json</button>
+        </div>
+      </div>
+      <div id="progress" class="progress" hidden><span></span></div>
+      <div id="resultText" class="result-text empty">ผลการถอดเสียงจะแสดงที่นี่</div>
+      <div id="stats" class="stats"></div>
+      <details id="sylBox" class="syl-box" hidden>
+        <summary>พยางค์และเวลา <span id="sylCount" class="muted"></span> <span class="muted">· คลิกเพื่อเล่นจากตรงนั้น</span></summary>
+        <div id="syllables" class="syllables"></div>
+      </details>
+    </section>
+
+  </main>
+
+  <main class="compare" data-view-pane="compare" hidden>
+    <section class="card">
+      <div class="result-head">
+        <h2>ข้อความที่จะเปรียบเทียบ</h2>
+        <span class="hint">ไม่สนช่องว่างและการขึ้นบรรทัดใหม่ · เทียบทีละตัวอักษร</span>
+      </div>
+      <label id="cmpDrop" class="dropzone dropzone-sm">
+        <input id="cmpFiles" type="file" accept=".txt,.srt,.vtt,.json,text/*,application/json" multiple hidden>
+        <strong>ลากไฟล์ผลถอดเสียงมาวาง หรือคลิกเพื่อเลือก (เลือกได้หลายไฟล์)</strong>
+        <span class="hint">.txt, .srt, .vtt, .json (ใช้เฉพาะข้อความ ไม่สนเวลา)</span>
+      </label>
+      <div class="cmp-add">
+        <button id="cmpAddResult" class="btn btn-ghost btn-sm">+ ผลถอดเสียงล่าสุด</button>
+        <details id="cmpPasteBox" class="cmp-paste">
+          <summary class="btn btn-ghost btn-sm">+ วางข้อความเอง</summary>
+          <div class="cmp-paste-body">
+            <input id="cmpPasteName" type="text" placeholder="ชื่อ เช่น เฉลย" autocomplete="off">
+            <textarea id="cmpPasteText" rows="5" placeholder="วางข้อความที่นี่"></textarea>
+            <button id="cmpPasteAdd" class="btn btn-primary btn-sm">เพิ่ม</button>
+          </div>
+        </details>
+      </div>
+      <div id="cmpList" class="cmp-list"></div>
+      <div class="cmp-options">
+        <label><input id="cmpCase" type="checkbox"> ไม่สนตัวพิมพ์เล็ก/ใหญ่</label>
+        <label><input id="cmpPunct" type="checkbox"> ไม่สนเครื่องหมายวรรคตอนและสัญลักษณ์</label>
+        <label><input id="cmpCollapse" type="checkbox" checked> ย่อส่วนที่เหมือนกัน</label>
+        <button id="cmpClear" class="btn btn-ghost btn-sm">ล้างทั้งหมด</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="result-head">
+        <h2>ผลการเปรียบเทียบ</h2>
+        <span class="cmp-legend"><del>ขาดไป</del> มีในต้นฉบับแต่ไม่มีในไฟล์นี้ · <ins>เกินมา</ins> มีในไฟล์นี้แต่ไม่มีในต้นฉบับ</span>
+      </div>
+      <div id="cmpResult" class="result-text empty">เพิ่มอย่างน้อย 2 ไฟล์ แล้วเลือกว่าไฟล์ไหนเป็นต้นฉบับ</div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span id="footModel"></span>
+    <span>API: <code id="footApi"></code></span>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js?v=3"></script>
+  <script src="compare.js?v=3"></script>
+</body>
+</html>
