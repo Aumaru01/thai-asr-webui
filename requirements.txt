@@ -10,5 +10,7 @@ huggingface_hub>=0.23
 torch>=2.1
 # สำหรับ backend "nemo_onnx" (geniustree/pruksa)
 onnxruntime>=1.17
+# สำหรับ backend "ctranslate2" (Whisper ที่แปลงเป็น CTranslate2: model.bin + vocabulary.json)
+faster-whisper>=1.0
 # สำหรับ backend "transformers" (Whisper, Wav2Vec2, ...)
 transformers>=4.40

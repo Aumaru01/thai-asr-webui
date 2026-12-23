@@ -19,6 +19,7 @@ model:
   # auto         : ตรวจจากไฟล์ในโมเดลเอง
   # infer_py     : โมเดลที่มี infer.py + config.json + weights (แบบ Paxa PoopeyASR)
   # nemo_onnx    : NeMo RNN-T แบบ ONNX: encoder*.onnx + decoder_joint*.onnx + tokens.txt (แบบ geniustree/pruksa)
+  # ctranslate2  : Whisper ที่แปลงเป็น CTranslate2: model.bin + vocabulary.json + config.json (ใช้ faster-whisper)
   # transformers : โมเดล ASR ของ transformers (Whisper, Wav2Vec2, HuBERT, ...)
   backend: auto
 
@@ -32,6 +33,11 @@ model:
   options:
     weights: fp32           # infer_py: fp32 | bf16 | int8
     # onnx_variant: int8    # nemo_onnx: เลือกไฟล์ ONNX ที่ชื่อมีคำนี้ ถ้า repo มีหลายชุด
+    # language: th          # ctranslate2: ภาษา (default th)
+    # compute_type: default # ctranslate2: default | float16 | int8_float16 | int8 | float32
+    # beam_size: 5          # ctranslate2
+    # vad_filter: false     # ctranslate2: true = ตัดช่วงเงียบ/ไม่มีเสียงพูดทิ้ง ลด hallucination
+    # transcribe_kwargs: {} # ctranslate2: ส่งต่อให้ WhisperModel.transcribe() ตรงๆ
 
   smoke_test: true          # ลองถอดเสียงทดสอบ 1 วินาทีหลังโหลด เพื่อยืนยันว่าโมเดลใช้งานได้จริง
   max_chunk_seconds: 30     # เสียงยาวกว่านี้จะถูกตัดเป็นท่อน (โมเดล Paxa เทรนบนคลิป <= 30 วินาที)

@@ -1,12 +1,14 @@
 """Validate, download and load an ASR model.
 
-Three backends are supported:
+Four backends are supported:
 
 * ``infer_py``     - a repo that ships its own ``infer.py`` exposing ``Model.load(dir, ...)`` and
                      ``Model.transcribe(samples) -> {"text", "syllables"}`` (e.g. paxalabs/paxa-poopeyasr-50m).
                      Optional ``Model.stream()`` with ``feed()`` / ``finish()`` enables live streaming.
 * ``nemo_onnx``    - a NeMo RNN-T exported to ONNX: encoder*.onnx + decoder_joint*.onnx + tokens.txt
                      (e.g. geniustree/pruksa), run with onnxruntime only.
+* ``ctranslate2``  - a Whisper model converted to CTranslate2: model.bin + vocabulary.* + config.json
+                     (``ct2-transformers-converter`` output), run with faster-whisper.
 * ``transformers`` - any transformers CTC / speech-seq2seq model (Whisper, Wav2Vec2, HuBERT, ...).
 
 Validation runs in stages, each failing with a ModelValidationError that says what is wrong:
@@ -194,7 +196,24 @@ def _fit_nemo_onnx(info: ModelInfo, mc: ModelConfig) -> Optional[str]:
     return why
 
 
-FITS = {"infer_py": _fit_infer_py, "nemo_onnx": _fit_nemo_onnx,
+def _fit_ctranslate2(info: ModelInfo, mc: ModelConfig) -> Optional[str]:
+    files = set(info.files)
+    if "model.bin" not in files:
+        return "ไม่มีไฟล์ model.bin"
+    if not files & {"vocabulary.json", "vocabulary.txt"}:
+        return "ไม่มีไฟล์ vocabulary.json / vocabulary.txt ของ CTranslate2"
+    # A CTranslate2 Whisper config.json carries the language token ids; other CT2 models
+    # (translation, LLMs) do not. For hub repos inspect_model already fetched config.json.
+    folder = Path(info.local_dir) if info.local_dir else local_model_dir(info.model_id)
+    cfg = _read_local_config(folder)
+    if "lang_ids" not in cfg and "alignment_heads" not in cfg:
+        return "config.json ไม่ใช่โมเดล Whisper แบบ CTranslate2 (ไม่มี lang_ids)"
+    if importlib.util.find_spec("faster_whisper") is None:
+        return "ยังไม่ได้ติดตั้ง faster-whisper (pip install faster-whisper)"
+    return None
+
+
+FITS = {"infer_py": _fit_infer_py, "nemo_onnx": _fit_nemo_onnx, "ctranslate2": _fit_ctranslate2,
         "transformers": lambda info, mc: _fit_transformers(info)}
 
 
@@ -297,6 +316,10 @@ def _device(mc: ModelConfig, backend: str) -> str:
         import onnxruntime
         has_gpu = "CUDAExecutionProvider" in onnxruntime.get_available_providers()
         why = "onnxruntime ไม่มี CUDAExecutionProvider (ต้องติดตั้ง onnxruntime-gpu)"
+    elif backend == "ctranslate2":
+        import ctranslate2
+        has_gpu = ctranslate2.get_cuda_device_count() > 0
+        why = "CTranslate2 มองไม่เห็น CUDA GPU"
     else:
         import torch
         has_gpu = torch.cuda.is_available()
@@ -376,6 +399,37 @@ class NemoOnnxEngine(Engine):
         return self.model.transcribe(wav)
 
 
+class CTranslate2Engine(Engine):
+    """Whisper converted to CTranslate2, run with faster-whisper. Offline: no live streaming.
+
+    options: language (default "th"), compute_type (default "default" = the stored type),
+    beam_size (default 5), vad_filter (default false), transcribe_kwargs (passed to
+    WhisperModel.transcribe as is).
+    """
+    backend = "ctranslate2"
+    supports_stream = False
+    max_chunk_seconds = 30.0   # one Whisper window
+
+    def __init__(self, model_id: str, folder: str, mc: ModelConfig, device: str):
+        self.model_id, self.device, self.sample_rate = model_id, device, 16000
+        opts = mc.options
+        try:
+            from faster_whisper import WhisperModel
+            self.model = WhisperModel(folder, device=device, compute_type=str(opts.get("compute_type", "default")))
+        except Exception as e:
+            raise ModelValidationError(f"CTranslate2 โหลดโมเดลไม่สำเร็จ: {type(e).__name__}: {e}", "load")
+        self.sample_rate = int(getattr(self.model.feature_extractor, "sampling_rate", 16000) or 16000)
+        self.kwargs = {"language": opts.get("language", "th"), "beam_size": int(opts.get("beam_size", 5)),
+                       "vad_filter": bool(opts.get("vad_filter", False)),
+                       **dict(opts.get("transcribe_kwargs") or {})}
+
+    def transcribe(self, wav: np.ndarray) -> dict:
+        segments, _ = self.model.transcribe(wav, **self.kwargs)
+        syllables = [{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()}
+                     for s in segments if s.text.strip()]
+        return {"text": "".join(s["text"] for s in syllables), "syllables": syllables}
+
+
 class TransformersEngine(Engine):
     backend = "transformers"
     supports_stream = False
@@ -439,6 +493,11 @@ def load_engine(mc: ModelConfig, progress: Callable[[str], None] = lambda s: Non
         folder = _download(info, mc, [pattern, "tokens.txt", "*.json", "*.md", "LICENSE*", "NOTICE"])
         progress("โหลดโมเดล")
         engine = NemoOnnxEngine(mc.id, folder, files, device)
+    elif backend == "ctranslate2":
+        progress("ดาวน์โหลดโมเดล")
+        folder = _download(info, mc, ["model.bin", "*.json", "vocabulary.txt", "*.md", "LICENSE*"])
+        progress("โหลดโมเดล")
+        engine = CTranslate2Engine(mc.id, folder, mc, device)
     else:
         progress("ดาวน์โหลดโมเดล")
         folder = _download(info, mc, ["*.json", "*.txt", "*.model", "*.safetensors", "*.py", "*.tiktoken"]

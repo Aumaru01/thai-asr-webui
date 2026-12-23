@@ -18,7 +18,7 @@ from backend.model_loader import ModelValidationError, check_model, load_engine
 def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("model_id", nargs="?")
-    p.add_argument("--backend", choices=["auto", "infer_py", "nemo_onnx", "transformers"])
+    p.add_argument("--backend", choices=["auto", "infer_py", "nemo_onnx", "ctranslate2", "transformers"])
     p.add_argument("--full", action="store_true", help="download, load and smoke-test the model")
     a = p.parse_args()
     try:

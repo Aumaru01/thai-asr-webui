@@ -73,7 +73,7 @@ class AppConfig:
     path: Path
 
 
-BACKENDS = ("auto", "infer_py", "nemo_onnx", "transformers")
+BACKENDS = ("auto", "infer_py", "nemo_onnx", "ctranslate2", "transformers")
 DEVICES = ("auto", "cpu", "cuda")
 
 

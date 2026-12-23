@@ -48,9 +48,10 @@ python run.py --only frontend
 |---|---|
 | `model.id` | Hugging Face repo id หรือ path ของโฟลเดอร์ในเครื่อง |
 | `model.choices` | รายชื่อโมเดลในเมนูมุมขวาบน |
-| `model.backend` | `auto` / `infer_py` / `transformers` |
+| `model.backend` | `auto` / `infer_py` / `nemo_onnx` / `ctranslate2` / `transformers` |
 | `model.options.weights` | (infer_py) `fp32` / `bf16` / `int8` |
 | `model.options.onnx_variant` | (nemo_onnx) เลือกชุดไฟล์ ONNX ถ้า repo มีหลายชุด เช่น `int8` |
+| `model.options.language` / `compute_type` / `beam_size` / `vad_filter` / `transcribe_kwargs` | (ctranslate2) ค่าเริ่มต้น `th` / `default` / `5` / `false` / `{}` |
 | `model.device` | `auto` / `cpu` / `cuda` |
 | `model.trust_remote_code` | ต้องเป็น `true` ถ้าจะใช้ backend `infer_py` เพราะ backend นี้รัน `infer.py` จาก repo ของโมเดล โดยมีผลเฉพาะโมเดลที่อยู่ใน `model.id` หรือ `model.choices` เท่านั้น โมเดล infer_py อื่นที่พิมพ์ในหน้าเว็บจะถูกปฏิเสธ และโค้ดของมันจะไม่ถูกรัน |
 | `server.allow_model_switch` | อนุญาตให้เปลี่ยนโมเดล / device จากเมนูมุมขวาบน |
@@ -74,13 +75,16 @@ python run.py --only frontend
 
 ขั้นตอนตรวจสอบมีดังนี้: (1) มีโมเดลนี้อยู่จริงและมีสิทธิ์เข้าถึง (private/gated) → (2) เป็นงาน `automatic-speech-recognition` และมีไฟล์หรือสถาปัตยกรรมที่ backend รองรับ → (3) ดาวน์โหลดและโหลดได้ → (4) smoke test ด้วยการถอดเสียงทดสอบ 1 วินาที
 
-โมเดลที่ใช้ได้มี 3 แบบ:
+โมเดลที่ใช้ได้มี 4 แบบ:
 - **infer_py**: repo ที่มี `infer.py` (มีคลาส `Model.load()` และ `.transcribe()`) + `config.json` + weights แบบ Paxa
 - **nemo_onnx**: NeMo FastConformer RNN-T ที่ export เป็น ONNX (`encoder*.onnx` + `decoder_joint*.onnx` + `tokens.txt` ในโฟลเดอร์เดียวกัน) แบบ Pruksa
   - รันด้วย `onnxruntime` อย่างเดียว ไม่ต้องติดตั้ง NeMo ไม่รันโค้ดจาก repo จึงไม่ต้องตั้ง `trust_remote_code`
   - ถอดรหัสแบบ greedy (Pruksa วัด CER ที่ประกาศไว้ด้วย beam search จึงอาจแม่นกว่าที่นี่เล็กน้อย)
   - ตัดเสียงเป็นท่อนละไม่เกิน 28 วินาทีอัตโนมัติ ตามคำแนะนำของ Pruksa
   - ใช้ไฟล์ `.nemo` ไม่ได้ ใช้ได้เฉพาะ ONNX
+- **ctranslate2**: Whisper ที่แปลงด้วย `ct2-transformers-converter` แล้ว (`model.bin` + `vocabulary.json` + `config.json` ที่มี `lang_ids`) รันด้วย `faster-whisper`
+  - ไม่รันโค้ดจากโฟลเดอร์โมเดล ใช้ได้ทั้ง CPU และ GPU ตัดเสียงเป็นท่อนละไม่เกิน 30 วินาที โหมดพูดสดใช้ไม่ได้
+  - ถ้าเสียงมีช่วงเพลงหรือเงียบนาน แล้วโมเดลแต่งข้อความขึ้นมาเอง ลองตั้ง `vad_filter: true`
 - **transformers**: Whisper, Wav2Vec2, HuBERT, SeamlessM4T และโมเดลอื่นที่เป็น CTC หรือ speech-seq2seq (โหมดพูดสดใช้ไม่ได้)
 
 ## API
